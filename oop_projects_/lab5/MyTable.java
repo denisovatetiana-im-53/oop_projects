@@ -1,75 +1,119 @@
 package lab5;
 
 import javax.swing.*;
+import javax.swing.event.ListSelectionEvent;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
 
 public class MyTable extends JFrame {
-    private DefaultTableModel tableModel;
-    private JTable table;
+
+    private final DefaultTableModel model;
+    private final JTable table;
+
     private TableEventListener listener;
 
-    public MyTable(JFrame parent) {
-        setTitle("Таблиця об'єктів (з бонусами)");
-        setSize(500, 350);
-        setLocationRelativeTo(parent);
-        setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE); 
+    private boolean updating = false;
 
-        String[] columnNames = {"№", "Назва", "x1", "y1", "x2", "y2"};
-        tableModel = new DefaultTableModel(columnNames, 0) {
-            @Override
-            public boolean isCellEditable(int row, int column) { return false; }
+    public MyTable() {
+        setTitle("Таблиця фігур");
+        setSize(400, 350);
+        setDefaultCloseOperation(JFrame.HIDE_ON_CLOSE);
+        setLocationRelativeTo(null);
+
+        String[] columns = {
+                "№",
+                "Назва фігури",
+                "Координати"
         };
-        table = new JTable(tableModel);
 
-        table.addMouseListener(new MouseAdapter() {
+        model = new DefaultTableModel(columns, 0) {
             @Override
-            public void mouseClicked(MouseEvent e) {
-                int selectedRow = table.getSelectedRow();
-                if (selectedRow != -1 && listener != null) {
-                    listener.onShapeSelected(selectedRow);
-                }
+            public boolean isCellEditable(int row, int column) {
+                return false;
             }
-        });
+        };
 
-        JButton btnDelete = new JButton("Видалити вибраний об'єкт");
-        btnDelete.addActionListener(e -> {
-            int selectedRow = table.getSelectedRow();
-            if (selectedRow != -1 && listener != null) {
-                listener.onShapeDeleted(selectedRow);
-                refreshTableFromEditor(); 
-            }
-        });
+        table = new JTable(model);
+
+        table.setSelectionMode(
+                ListSelectionModel.SINGLE_SELECTION
+        );
+
+        table.getSelectionModel().addListSelectionListener(
+                this::selectionChanged
+        );
+
+        JButton deleteButton = new JButton("Видалити");
+
+        deleteButton.addActionListener(
+                e -> deleteSelectedShape()
+        );
+
+        JPanel bottomPanel = new JPanel();
+        bottomPanel.add(deleteButton);
+
+        setLayout(new BorderLayout());
 
         add(new JScrollPane(table), BorderLayout.CENTER);
-        add(btnDelete, BorderLayout.SOUTH);
+        add(bottomPanel, BorderLayout.SOUTH);
     }
 
     public void setTableEventListener(TableEventListener listener) {
         this.listener = listener;
     }
 
-    public void addRow(int index, Shape s) {
-        tableModel.addRow(new Object[]{
-            index, s.getName(), s.getX1(), s.getY1(), s.getX2(), s.getY2()
-        });
-    }
+    public void setShapes(Shape[] shapes, int count) {
+        updating = true;
 
-    public void clearTable() {
-        tableModel.setRowCount(0);
-    }
+        model.setRowCount(0);
 
-    public void refreshTableFromEditor() {
-        clearTable();
-        MyEditor editor = MyEditor.getInstance();
-        Shape[] shapes = editor.getShapes();
-        int count = editor.getShapeCount();
         for (int i = 0; i < count; i++) {
-            if (shapes[i] != null) {
-                addRow(i, shapes[i]);
+            Shape shape = shapes[i];
+
+            if (shape != null) {
+                String coordinates =
+                        "(" + shape.x1 + ", " + shape.y1 + ") - (" +
+                        shape.x2 + ", " + shape.y2 + ")";
+
+                model.addRow(new Object[]{
+                        i + 1,
+                        shape.getName(),
+                        coordinates
+                });
             }
+        }
+
+        updating = false;
+    }
+
+    private void selectionChanged(ListSelectionEvent e) {
+        if (e.getValueIsAdjusting() || updating) {
+            return;
+        }
+
+        int selectedRow = table.getSelectedRow();
+
+        if (selectedRow >= 0 && listener != null) {
+            listener.onShapeSelected(selectedRow);
+        }
+    }
+
+    private void deleteSelectedShape() {
+        int selectedRow = table.getSelectedRow();
+
+        if (selectedRow < 0) {
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Спочатку виберіть фігуру!",
+                    "Повідомлення",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+
+            return;
+        }
+
+        if (listener != null) {
+            listener.onShapeDeleted(selectedRow);
         }
     }
 }

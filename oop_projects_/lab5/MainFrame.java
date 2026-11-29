@@ -2,134 +2,230 @@ package lab5;
 
 import javax.swing.*;
 import java.awt.*;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
+import java.awt.event.*;
 
 public class MainFrame extends JFrame {
+
     private final MyEditor editor;
     private final MyTable tableWindow;
-    private int startX, startY, currentX, currentY;
+
+    private JPanel drawPanel;
+
+    private int startX, startY;
+    private int currentX, currentY;
+
     private boolean isDrawing = false;
 
     public MainFrame() {
-        setTitle("Лабораторна робота №5 - Варіант 10 ");
-        setSize(950, 700);
+        editor = MyEditor.getInstance();
+        tableWindow = new MyTable();
+
+        setTitle("Лабораторна робота №5 - Варіант 10");
+        setSize(950, 650);
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setLocationRelativeTo(null);
 
-        editor = MyEditor.getInstance();
-        
-        tableWindow = new MyTable(this);
+        createDrawPanel();
+        createMenu();
+        createToolBar();
+
         editor.setTableWindow(tableWindow);
 
         tableWindow.setTableEventListener(new TableEventListener() {
+
             @Override
             public void onShapeSelected(int index) {
                 editor.selectShape(index);
-                repaint(); 
+                drawPanel.repaint();
             }
 
             @Override
             public void onShapeDeleted(int index) {
                 editor.deleteShape(index);
-                repaint();
+                drawPanel.repaint();
             }
         });
 
-        JMenuBar menuBar = new JMenuBar();
-        JMenu menuObjects = new JMenu("Об'єкти");
-        JMenu menuFile = new JMenu("Файл");
-        JMenu menuWindow = new JMenu("Вікно");
+        editor.loadFromFile();
 
-        JMenuItem itemPoint = new JMenuItem("Крапка");
-        JMenuItem itemLine = new JMenuItem("Лінія");
-        JMenuItem itemRect = new JMenuItem("Прямокутник");
-        JMenuItem itemEllipse = new JMenuItem("Еліпс");
+        tableWindow.setVisible(true);
+    }
 
-        itemPoint.addActionListener(e -> editor.start(new PointShape()));
-        itemLine.addActionListener(e -> editor.start(new LineShape()));
-        itemRect.addActionListener(e -> editor.start(new RectShape()));
-        itemEllipse.addActionListener(e -> editor.start(new EllipseShape()));
+    private void createDrawPanel() {
+        drawPanel = new JPanel() {
 
-        menuObjects.add(itemPoint);
-        menuObjects.add(itemLine);
-        menuObjects.add(itemRect);
-        menuObjects.add(itemEllipse);
-
-        JMenuItem itemLoad = new JMenuItem("Завантажити з файлу");
-        itemLoad.addActionListener(e -> {
-            editor.loadFromFile();
-            tableWindow.refreshTableFromEditor();
-            repaint();
-            JOptionPane.showMessageDialog(this, "Дані успішно завантажено з файлу shapes.txt!");
-        });
-        menuFile.add(itemLoad);
-
-        JMenuItem itemTable = new JMenuItem("Відкрити таблицю");
-        itemTable.addActionListener(e -> tableWindow.setVisible(true));
-        menuWindow.add(itemTable);
-
-        menuBar.add(menuFile);
-        menuBar.add(menuObjects);
-        menuBar.add(menuWindow);
-        setJMenuBar(menuBar);
-
-        JPanel canvas = new JPanel() {
             @Override
             protected void paintComponent(Graphics g) {
                 super.paintComponent(g);
-                Graphics2D g2d = (Graphics2D) g;
-                g2d.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+
+                Graphics2D g2d = (Graphics2D) g.create();
 
                 editor.paint(g2d);
 
                 if (isDrawing) {
-                    g2d.setColor(Color.BLUE);
-                    g2d.setStroke(new BasicStroke(1.0f));
-                    g2d.drawRect(Math.min(startX, currentX), Math.min(startY, currentY),
-                            Math.abs(currentX - startX), Math.abs(currentY - startY));
+                    Shape prototype = editor.getCurrentPrototype();
+
+                    prototype.set(
+                            startX,
+                            startY,
+                            currentX,
+                            currentY
+                    );
+
+                    prototype.showRubber(g2d);
                 }
+
+                g2d.dispose();
             }
         };
 
-        canvas.setBackground(Color.WHITE);
-        canvas.addMouseListener(new MouseAdapter() {
+        drawPanel.setBackground(Color.WHITE);
+
+        drawPanel.addMouseListener(new MouseAdapter() {
+
             @Override
             public void mousePressed(MouseEvent e) {
                 startX = e.getX();
                 startY = e.getY();
+
+                currentX = startX;
+                currentY = startY;
+
                 isDrawing = true;
             }
 
             @Override
             public void mouseReleased(MouseEvent e) {
-                if (!isDrawing) return;
-                currentX = e.getX();
-                currentY = e.getY();
-                isDrawing = false;
+                if (isDrawing) {
+                    currentX = e.getX();
+                    currentY = e.getY();
 
-                editor.addShape(startX, startY, currentX, currentY);
-                canvas.repaint();
+                    editor.addShape(
+                            startX,
+                            startY,
+                            currentX,
+                            currentY
+                    );
+
+                    isDrawing = false;
+
+                    drawPanel.repaint();
+                }
             }
         });
 
-        canvas.addMouseMotionListener(new MouseAdapter() {
+        drawPanel.addMouseMotionListener(new MouseMotionAdapter() {
+
             @Override
             public void mouseDragged(MouseEvent e) {
                 currentX = e.getX();
                 currentY = e.getY();
-                canvas.repaint();
+
+                drawPanel.repaint();
             }
         });
 
-        add(canvas, BorderLayout.CENTER);
-        
-        editor.loadFromFile();
-        tableWindow.refreshTableFromEditor();
-        tableWindow.setVisible(true);
+        add(drawPanel, BorderLayout.CENTER);
+    }
+
+    private void createMenu() {
+        JMenuBar menuBar = new JMenuBar();
+
+        JMenu fileMenu = new JMenu("Файл");
+        JMenu figureMenu = new JMenu("Фігури");
+        JMenu windowMenu = new JMenu("Вікно");
+
+        JMenuItem loadItem = new JMenuItem("Завантажити");
+        JMenuItem saveItem = new JMenuItem("Зберегти");
+        JMenuItem exitItem = new JMenuItem("Вихід");
+
+        loadItem.addActionListener(e -> {
+            editor.loadFromFile();
+            drawPanel.repaint();
+        });
+
+        saveItem.addActionListener(e -> {
+            editor.saveAllToFile();
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Фігури збережено!"
+            );
+        });
+
+        exitItem.addActionListener(e -> System.exit(0));
+
+        fileMenu.add(loadItem);
+        fileMenu.add(saveItem);
+        fileMenu.addSeparator();
+        fileMenu.add(exitItem);
+
+        addFigureMenuItem(figureMenu, "Точка");
+        addFigureMenuItem(figureMenu, "Лінія");
+        addFigureMenuItem(figureMenu, "Прямокутник");
+        addFigureMenuItem(figureMenu, "Еліпс");
+        addFigureMenuItem(figureMenu, "Лінія з кружечками");
+        addFigureMenuItem(figureMenu, "Куб");
+
+        JMenuItem showTableItem = new JMenuItem("Показати таблицю");
+
+        showTableItem.addActionListener(e -> {
+            tableWindow.setVisible(true);
+        });
+
+        windowMenu.add(showTableItem);
+
+        menuBar.add(fileMenu);
+        menuBar.add(figureMenu);
+        menuBar.add(windowMenu);
+
+        setJMenuBar(menuBar);
+    }
+
+    private void addFigureMenuItem(JMenu menu, String name) {
+        JMenuItem item = new JMenuItem(name);
+
+        item.addActionListener(e -> {
+            editor.setCurrentPrototype(name);
+        });
+
+        menu.add(item);
+    }
+
+    private void createToolBar() {
+        JToolBar toolBar = new JToolBar();
+
+        addToolButton(toolBar, "Точка", "•");
+        addToolButton(toolBar, "Лінія", "—");
+        addToolButton(toolBar, "Прямокутник", "□");
+        addToolButton(toolBar, "Еліпс", "○");
+        addToolButton(toolBar, "Лінія з кружечками", "●—●");
+        addToolButton(toolBar, "Куб", "▱");
+
+        add(toolBar, BorderLayout.NORTH);
+    }
+
+    private void addToolButton(
+            JToolBar toolBar,
+            String name,
+            String iconText
+    ) {
+        JButton button = new JButton(iconText);
+
+        button.setToolTipText(name);
+
+        button.addActionListener(e -> {
+            editor.setCurrentPrototype(name);
+            drawPanel.requestFocusInWindow();
+        });
+
+        toolBar.add(button);
     }
 
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> new MainFrame().setVisible(true));
+        SwingUtilities.invokeLater(() -> {
+            MainFrame frame = new MainFrame();
+            frame.setVisible(true);
+        });
     }
 }
