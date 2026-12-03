@@ -4,19 +4,25 @@ import javax.swing.*;
 import java.awt.*;
 import java.awt.event.*;
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
 public class Lab6 extends JFrame {
 
-    private JTextField tfN = new JTextField("10", 10);
-    private JTextField tfMin = new JTextField("-50.0", 10);
-    private JTextField tfMax = new JTextField("50.0", 10);
+    private final JTextField tfN = new JTextField("10", 10);
+    private final JTextField tfMin = new JTextField("-50.0", 10);
+    private final JTextField tfMax = new JTextField("50.0", 10);
 
-    private JButton btnStart;
+    private final JButton btnStart;
 
-    private volatile Process process2;
-    private volatile Process process3;
+    private Process process2;
+    private Process process3;
+
+    private BufferedReader reader2;
+    private PrintWriter writer2;
+
+    private PrintWriter writer3;
 
     private volatile boolean running = false;
     private volatile boolean closing = false;
@@ -26,6 +32,7 @@ public class Lab6 extends JFrame {
         setSize(380, 260);
         setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
         setLocation(100, 100);
+
         setLayout(new GridLayout(4, 2, 10, 10));
 
         add(new JLabel(" Кількість елементів (n):"));
@@ -69,22 +76,26 @@ public class Lab6 extends JFrame {
 
             if (n <= 0 || !Double.isFinite(min)
                     || !Double.isFinite(max) || min >= max) {
+
                 JOptionPane.showMessageDialog(
                         this,
                         "Перевірте введені значення!",
                         "Помилка",
                         JOptionPane.ERROR_MESSAGE
                 );
+
                 return;
             }
 
         } catch (NumberFormatException ex) {
+
             JOptionPane.showMessageDialog(
                     this,
                     "Введіть коректні числові значення!",
                     "Помилка",
                     JOptionPane.ERROR_MESSAGE
             );
+
             return;
         }
 
@@ -92,44 +103,31 @@ public class Lab6 extends JFrame {
         btnStart.setEnabled(false);
 
         Thread worker = new Thread(() -> {
+
             try {
-                String classpath = System.getProperty("java.class.path");
-
-                String javaPath = System.getProperty("java.home")
-                        + File.separator + "bin"
-                        + File.separator
-                        + (System.getProperty("os.name").toLowerCase()
-                        .contains("win") ? "java.exe" : "java");
-
-                process2 = new ProcessBuilder(
-                        javaPath,
-                        "-cp",
-                        classpath,
-                        "lab6.Object2"
-                ).redirectError(ProcessBuilder.Redirect.INHERIT)
-                 .start();
+                ensureProcesses();
 
                 if (closing) {
-                    closeProcesses();
                     return;
                 }
-
-                PrintWriter writer2 = new PrintWriter(
-                        new OutputStreamWriter(process2.getOutputStream())
-                );
 
                 writer2.println(n);
                 writer2.println(min);
                 writer2.println(max);
-                writer2.close();
-
-                BufferedReader reader2 = new BufferedReader(
-                        new InputStreamReader(process2.getInputStream())
-                );
+                writer2.flush();
 
                 List<String> data = new ArrayList<>();
 
+                String response = reader2.readLine();
+
+                if (!"DATA".equals(response)) {
+                    throw new IOException(
+                            "Object2 не відповідає!"
+                    );
+                }
+
                 for (int i = 0; i < n; i++) {
+
                     String line = reader2.readLine();
 
                     if (line == null) {
@@ -141,34 +139,28 @@ public class Lab6 extends JFrame {
                     data.add(line);
                 }
 
+                String end = reader2.readLine();
+
+                if (!"END".equals(end)) {
+                    throw new IOException(
+                            "Помилка завершення передачі даних!"
+                    );
+                }
+
                 if (closing) {
                     return;
                 }
 
-                process3 = new ProcessBuilder(
-                        javaPath,
-                        "-cp",
-                        classpath,
-                        "lab6.Object3"
-                ).redirectError(ProcessBuilder.Redirect.INHERIT)
-                 .start();
-
-                if (closing) {
-                    closeProcesses();
-                    return;
-                }
-
-                PrintWriter writer3 = new PrintWriter(
-                        new OutputStreamWriter(process3.getOutputStream())
-                );
+                writer3.println(n);
 
                 for (String value : data) {
                     writer3.println(value);
                 }
 
-                writer3.close();
+                writer3.flush();
 
                 SwingUtilities.invokeLater(() -> {
+
                     if (!closing) {
                         JOptionPane.showMessageDialog(
                                 this,
@@ -180,6 +172,7 @@ public class Lab6 extends JFrame {
                 });
 
             } catch (Exception ex) {
+
                 if (!closing) {
                     SwingUtilities.invokeLater(() ->
                             JOptionPane.showMessageDialog(
@@ -194,6 +187,7 @@ public class Lab6 extends JFrame {
                 closeProcesses();
 
             } finally {
+
                 running = false;
 
                 SwingUtilities.invokeLater(() -> {
@@ -207,20 +201,111 @@ public class Lab6 extends JFrame {
         worker.start();
     }
 
-    private void closeProcesses() {
-        Process p2 = process2;
-        Process p3 = process3;
+    private void ensureProcesses() throws IOException {
 
-        if (p2 != null && p2.isAlive()) {
-            p2.destroyForcibly();
+        String classpath = System.getProperty("java.class.path");
+
+        String javaPath = System.getProperty("java.home")
+                + File.separator + "bin"
+                + File.separator
+                + (System.getProperty("os.name").toLowerCase()
+                .contains("win") ? "java.exe" : "java");
+
+        if (process2 == null || !process2.isAlive()) {
+
+            closeObject2();
+
+            process2 = new ProcessBuilder(
+                    javaPath,
+                    "-cp",
+                    classpath,
+                    "lab6.Object2"
+            )
+                    .redirectError(ProcessBuilder.Redirect.INHERIT)
+                    .start();
+
+            reader2 = new BufferedReader(
+                    new InputStreamReader(
+                            process2.getInputStream(),
+                            StandardCharsets.UTF_8
+                    )
+            );
+
+            writer2 = new PrintWriter(
+                    new OutputStreamWriter(
+                            process2.getOutputStream(),
+                            StandardCharsets.UTF_8
+                    ),
+                    true
+            );
         }
 
-        if (p3 != null && p3.isAlive()) {
-            p3.destroyForcibly();
+        if (process3 == null || !process3.isAlive()) {
+
+            closeObject3();
+
+            process3 = new ProcessBuilder(
+                    javaPath,
+                    "-cp",
+                    classpath,
+                    "lab6.Object3"
+            )
+                    .redirectError(ProcessBuilder.Redirect.INHERIT)
+                    .start();
+
+            writer3 = new PrintWriter(
+                    new OutputStreamWriter(
+                            process3.getOutputStream(),
+                            StandardCharsets.UTF_8
+                    ),
+                    true
+            );
         }
     }
 
+    private void closeObject2() {
+
+        if (writer2 != null) {
+            writer2.close();
+            writer2 = null;
+        }
+
+        if (reader2 != null) {
+            try {
+                reader2.close();
+            } catch (IOException ignored) {
+            }
+
+            reader2 = null;
+        }
+
+        if (process2 != null) {
+            process2.destroyForcibly();
+            process2 = null;
+        }
+    }
+
+    private void closeObject3() {
+
+        if (writer3 != null) {
+            writer3.close();
+            writer3 = null;
+        }
+
+        if (process3 != null) {
+            process3.destroyForcibly();
+            process3 = null;
+        }
+    }
+
+    private void closeProcesses() {
+
+        closeObject2();
+        closeObject3();
+    }
+
     public static void main(String[] args) {
+
         SwingUtilities.invokeLater(() ->
                 new Lab6().setVisible(true)
         );
