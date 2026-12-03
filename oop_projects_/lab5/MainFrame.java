@@ -46,8 +46,6 @@ public class MainFrame extends JFrame {
             }
         });
 
-        editor.loadFromFile();
-
         tableWindow.setVisible(true);
     }
 
@@ -92,6 +90,7 @@ public class MainFrame extends JFrame {
                 currentY = startY;
 
                 isDrawing = true;
+                drawPanel.repaint();
             }
 
             @Override
@@ -140,8 +139,25 @@ public class MainFrame extends JFrame {
         JMenuItem exitItem = new JMenuItem("Вихід");
 
         loadItem.addActionListener(e -> {
-            editor.loadFromFile();
-            drawPanel.repaint();
+            JFileChooser fileChooser = new JFileChooser();
+
+            fileChooser.setDialogTitle(
+                    "Виберіть файл для завантаження"
+            );
+
+            fileChooser.setFileSelectionMode(
+                    JFileChooser.FILES_ONLY
+            );
+
+            int result = fileChooser.showOpenDialog(this);
+
+            if (result == JFileChooser.APPROVE_OPTION) {
+                editor.loadFromFile(
+                        fileChooser.getSelectedFile()
+                );
+
+                drawPanel.repaint();
+            }
         });
 
         saveItem.addActionListener(e -> {
@@ -167,7 +183,8 @@ public class MainFrame extends JFrame {
         addFigureMenuItem(figureMenu, "Лінія з кружечками");
         addFigureMenuItem(figureMenu, "Куб");
 
-        JMenuItem showTableItem = new JMenuItem("Показати таблицю");
+        JMenuItem showTableItem =
+                new JMenuItem("Показати таблицю");
 
         showTableItem.addActionListener(e -> {
             tableWindow.setVisible(true);

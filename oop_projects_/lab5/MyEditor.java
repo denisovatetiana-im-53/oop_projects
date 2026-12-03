@@ -3,21 +3,18 @@ package lab5;
 import java.awt.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
+import javax.swing.JOptionPane;
 
 public class MyEditor {
+
     private static final int MAX_SHAPES = 110;
-
     private static MyEditor instance;
-
     private final Shape[] pshape = new Shape[MAX_SHAPES];
-
     private int shapeCount = 0;
-
     private Shape currentPrototype;
-
     private MyTable tableWindow;
-
     private static final String FILE_NAME = "shapes.txt";
+    private File currentFile = new File(FILE_NAME);
 
     private MyEditor() {
         currentPrototype = new RectShape();
@@ -27,6 +24,7 @@ public class MyEditor {
         if (instance == null) {
             instance = new MyEditor();
         }
+
         return instance;
     }
 
@@ -35,21 +33,27 @@ public class MyEditor {
             case "Точка":
                 currentPrototype = new PointShape();
                 break;
+
             case "Лінія":
                 currentPrototype = new LineShape();
                 break;
+
             case "Прямокутник":
                 currentPrototype = new RectShape();
                 break;
+
             case "Еліпс":
                 currentPrototype = new EllipseShape();
                 break;
+
             case "Лінія з кружечками":
                 currentPrototype = new LineOOShape();
                 break;
+
             case "Куб":
                 currentPrototype = new CubeShape();
                 break;
+
             default:
                 currentPrototype = new RectShape();
                 break;
@@ -62,6 +66,10 @@ public class MyEditor {
 
     public void addShape(int x1, int y1, int x2, int y2) {
         if (shapeCount >= MAX_SHAPES) {
+            JOptionPane.showMessageDialog(
+                    null,
+                    "Досягнуто максимальної кількості фігур!"
+            );
             return;
         }
 
@@ -71,6 +79,7 @@ public class MyEditor {
             newShape = currentPrototype.getClass()
                     .getDeclaredConstructor()
                     .newInstance();
+
         } catch (Exception e) {
             e.printStackTrace();
             return;
@@ -147,7 +156,7 @@ public class MyEditor {
     private void rewriteFile() {
         try (BufferedWriter writer = new BufferedWriter(
                 new OutputStreamWriter(
-                        new FileOutputStream(FILE_NAME, false),
+                        new FileOutputStream(currentFile, false),
                         StandardCharsets.UTF_8
                 ))) {
 
@@ -169,22 +178,21 @@ public class MyEditor {
 
         } catch (IOException e) {
             e.printStackTrace();
+
+            JOptionPane.showMessageDialog(
+                    null,
+                    "Помилка збереження файлу!"
+            );
         }
     }
 
-    public void loadFromFile() {
-        shapeCount = 0;
-
-        for (int i = 0; i < MAX_SHAPES; i++) {
-            pshape[i] = null;
-        }
-
-        File file = new File(FILE_NAME);
-
-        if (!file.exists()) {
-            updateTable();
+    public void loadFromFile(File file) {
+        if (file == null || !file.isFile()) {
             return;
         }
+
+        Shape[] loadedShapes = new Shape[MAX_SHAPES];
+        int loadedCount = 0;
 
         try (BufferedReader reader = new BufferedReader(
                 new InputStreamReader(
@@ -195,7 +203,7 @@ public class MyEditor {
             String line;
 
             while ((line = reader.readLine()) != null
-                    && shapeCount < MAX_SHAPES) {
+                    && loadedCount < MAX_SHAPES) {
 
                 String[] parts = line.trim().split("\\s+");
 
@@ -204,17 +212,30 @@ public class MyEditor {
                 }
 
                 try {
-                    int x1 = Integer.parseInt(parts[parts.length - 4]);
-                    int y1 = Integer.parseInt(parts[parts.length - 3]);
-                    int x2 = Integer.parseInt(parts[parts.length - 2]);
-                    int y2 = Integer.parseInt(parts[parts.length - 1]);
+                    int x1 = Integer.parseInt(
+                            parts[parts.length - 4]
+                    );
 
-                    StringBuilder nameBuilder = new StringBuilder();
+                    int y1 = Integer.parseInt(
+                            parts[parts.length - 3]
+                    );
+
+                    int x2 = Integer.parseInt(
+                            parts[parts.length - 2]
+                    );
+
+                    int y2 = Integer.parseInt(
+                            parts[parts.length - 1]
+                    );
+
+                    StringBuilder nameBuilder =
+                            new StringBuilder();
 
                     for (int i = 0; i < parts.length - 4; i++) {
                         if (i > 0) {
                             nameBuilder.append(" ");
                         }
+
                         nameBuilder.append(parts[i]);
                     }
 
@@ -225,36 +246,57 @@ public class MyEditor {
                     if (shape != null) {
                         shape.set(x1, y1, x2, y2);
 
-                        pshape[shapeCount] = shape;
-                        shapeCount++;
+                        loadedShapes[loadedCount] = shape;
+                        loadedCount++;
                     }
 
                 } catch (NumberFormatException e) {
-                    System.out.println("Помилка читання рядка: " + line);
+                    System.out.println(
+                            "Помилка читання рядка: " + line
+                    );
                 }
             }
 
+            for (int i = 0; i < MAX_SHAPES; i++) {
+                pshape[i] = loadedShapes[i];
+            }
+
+            shapeCount = loadedCount;
+
+            currentFile = file;
+
+            updateTable();
+
         } catch (IOException e) {
+            JOptionPane.showMessageDialog(
+                    null,
+                    "Не вдалося відкрити файл!"
+            );
+
             e.printStackTrace();
         }
-
-        updateTable();
     }
 
     private Shape createShape(String name) {
         switch (name) {
             case "Точка":
                 return new PointShape();
+
             case "Лінія":
                 return new LineShape();
+
             case "Прямокутник":
                 return new RectShape();
+
             case "Еліпс":
                 return new EllipseShape();
+
             case "Лінія з кружечками":
                 return new LineOOShape();
+
             case "Куб":
                 return new CubeShape();
+
             default:
                 return null;
         }

@@ -3,7 +3,9 @@ package lab5;
 import java.awt.*;
 
 abstract class Shape {
+
     protected int x1, y1, x2, y2;
+
     protected boolean selected = false;
 
     public void set(int x1, int y1, int x2, int y2) {
@@ -28,6 +30,7 @@ abstract class Shape {
     public abstract String getName();
 }
 
+
 class PointShape extends Shape {
 
     @Override
@@ -39,11 +42,16 @@ class PointShape extends Shape {
     @Override
     public void showRubber(Graphics2D g2d) {
         g2d.setColor(Color.BLUE);
+
         g2d.setStroke(new BasicStroke(
-                1, BasicStroke.CAP_BUTT,
-                BasicStroke.JOIN_MITER, 10,
-                new float[]{5, 5}, 0
+                1,
+                BasicStroke.CAP_BUTT,
+                BasicStroke.JOIN_MITER,
+                10,
+                new float[]{5, 5},
+                0
         ));
+
         g2d.drawOval(x1 - 3, y1 - 3, 6, 6);
     }
 
@@ -53,23 +61,30 @@ class PointShape extends Shape {
     }
 }
 
+
 class LineShape extends Shape {
 
     @Override
     public void show(Graphics2D g2d) {
         g2d.setColor(selected ? Color.RED : Color.BLACK);
         g2d.setStroke(new BasicStroke(2));
+
         g2d.drawLine(x1, y1, x2, y2);
     }
 
     @Override
     public void showRubber(Graphics2D g2d) {
         g2d.setColor(Color.BLUE);
+
         g2d.setStroke(new BasicStroke(
-                1, BasicStroke.CAP_BUTT,
-                BasicStroke.JOIN_MITER, 10,
-                new float[]{5, 5}, 0
+                1,
+                BasicStroke.CAP_BUTT,
+                BasicStroke.JOIN_MITER,
+                10,
+                new float[]{5, 5},
+                0
         ));
+
         g2d.drawLine(x1, y1, x2, y2);
     }
 
@@ -79,7 +94,9 @@ class LineShape extends Shape {
     }
 }
 
+
 class RectShape extends Shape {
+
     private boolean filled = false;
 
     public void setFilled(boolean filled) {
@@ -90,6 +107,7 @@ class RectShape extends Shape {
     public void show(Graphics2D g2d) {
         int x = Math.min(x1, x2);
         int y = Math.min(y1, y2);
+
         int width = Math.abs(x2 - x1);
         int height = Math.abs(y2 - y1);
 
@@ -107,15 +125,21 @@ class RectShape extends Shape {
     public void showRubber(Graphics2D g2d) {
         int x = Math.min(x1, x2);
         int y = Math.min(y1, y2);
+
         int width = Math.abs(x2 - x1);
         int height = Math.abs(y2 - y1);
 
         g2d.setColor(Color.BLUE);
+
         g2d.setStroke(new BasicStroke(
-                1, BasicStroke.CAP_BUTT,
-                BasicStroke.JOIN_MITER, 10,
-                new float[]{5, 5}, 0
+                1,
+                BasicStroke.CAP_BUTT,
+                BasicStroke.JOIN_MITER,
+                10,
+                new float[]{5, 5},
+                0
         ));
+
         g2d.drawRect(x, y, width, height);
     }
 
@@ -125,7 +149,9 @@ class RectShape extends Shape {
     }
 }
 
+
 class EllipseShape extends Shape {
+
     private boolean filled = false;
 
     public void setFilled(boolean filled) {
@@ -153,11 +179,16 @@ class EllipseShape extends Shape {
         int ry = Math.abs(y2 - y1);
 
         g2d.setColor(Color.BLUE);
+
         g2d.setStroke(new BasicStroke(
-                1, BasicStroke.CAP_BUTT,
-                BasicStroke.JOIN_MITER, 10,
-                new float[]{5, 5}, 0
+                1,
+                BasicStroke.CAP_BUTT,
+                BasicStroke.JOIN_MITER,
+                10,
+                new float[]{5, 5},
+                0
         ));
+
         g2d.drawOval(x1 - rx, y1 - ry, rx * 2, ry * 2);
     }
 
@@ -167,8 +198,11 @@ class EllipseShape extends Shape {
     }
 }
 
+
 class LineOOShape extends Shape {
+
     private final LineShape line = new LineShape();
+
     private final EllipseShape circle1 = new EllipseShape();
     private final EllipseShape circle2 = new EllipseShape();
 
@@ -192,6 +226,7 @@ class LineOOShape extends Shape {
     @Override
     public void setSelected(boolean selected) {
         super.setSelected(selected);
+
         line.setSelected(selected);
         circle1.setSelected(selected);
         circle2.setSelected(selected);
@@ -217,7 +252,9 @@ class LineOOShape extends Shape {
     }
 }
 
+
 class CubeShape extends Shape {
+
     private final RectShape rect1 = new RectShape();
     private final RectShape rect2 = new RectShape();
 
@@ -241,30 +278,45 @@ class CubeShape extends Shape {
         int width = Math.abs(x2 - x1);
         int height = Math.abs(y2 - y1);
 
-        int side = Math.min(width, height) * 3 / 4;
-        int offset = side / 3;
+        int sideWidth = width * 3 / 4;
+        int sideHeight = height * 3 / 4;
+
+        int offsetX = width / 4;
+        int offsetY = height / 4;
 
         rect1.set(
                 left,
-                top + offset,
-                left + side,
-                top + offset + side
+                top + offsetY,
+                left + sideWidth,
+                top + offsetY + sideHeight
         );
 
         rect2.set(
-                left + offset,
+                left + offsetX,
                 top,
-                left + offset + side,
-                top + side
+                left + offsetX + sideWidth,
+                top + sideHeight
         );
 
-        line1.set(left, top + offset, left + offset, top);
-        line2.set(left + side, top + offset,
-                left + offset + side, top);
-        line3.set(left, top + offset + side,
-                left + offset, top + side);
-        line4.set(left + side, top + offset + side,
-                left + offset + side, top + side);
+        line1.set(
+                left, top + offsetY,
+                left + offsetX, top
+        );
+
+        line2.set(
+                left + sideWidth, top + offsetY,
+                left + offsetX + sideWidth, top
+        );
+
+        line3.set(
+                left, top + offsetY + sideHeight,
+                left + offsetX, top + sideHeight
+        );
+
+        line4.set(
+                left + sideWidth, top + offsetY + sideHeight,
+                left + offsetX + sideWidth, top + sideHeight
+        );
     }
 
     @Override
